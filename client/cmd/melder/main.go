@@ -35,7 +35,7 @@ func run(args []string) int {
 	fs := flag.NewFlagSet("melder", flag.ContinueOnError)
 	install := fs.Bool("install", false, "Autostart für den aktuellen Benutzer einrichten")
 	uninstall := fs.Bool("uninstall", false, "Autostart entfernen")
-	server := fs.String("server", "", "Server-URL in die config.json eintragen, z. B. https://melder.example.org")
+	server := fs.String("server", "", "Server-Adresse eintragen, z. B. 192.168.1.50 (wird zu http://192.168.1.50:8080) oder https://melder.example.org")
 	token := fs.String("token", "", "Client-Token in die config.json eintragen")
 	showVersion := fs.Bool("version", false, "Version anzeigen")
 	if err := fs.Parse(args); err != nil {
@@ -58,7 +58,7 @@ func run(args []string) int {
 	if *server != "" || *token != "" {
 		err := store.Update(func(c *config.Config) {
 			if *server != "" {
-				c.ServerURL = *server
+				c.ServerURL = config.NormalizeServerURL(*server)
 			}
 			if *token != "" {
 				c.Token = *token
@@ -73,6 +73,7 @@ func run(args []string) int {
 			fmt.Fprintln(os.Stderr, "Hinweis:", err)
 		}
 		fmt.Println("Konfiguration gespeichert:", store.Path)
+		fmt.Println("Server:", cfg.EventsURL())
 	}
 	if *install && *uninstall {
 		fmt.Fprintln(os.Stderr, "--install und --uninstall schließen sich aus")

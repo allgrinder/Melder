@@ -2,7 +2,7 @@
 rem Melder-Client installieren bzw. aktualisieren (ohne Adminrechte).
 rem
 rem   install.cmd                                    nur installieren/aktualisieren
-rem   install.cmd https://melder.example.org mld_... zusaetzlich Server und Token eintragen
+rem   install.cmd 192.168.1.50 mld_...             zusaetzlich Server (IP oder Adresse) und Token eintragen
 rem
 rem Kopiert melder.exe nach %LOCALAPPDATA%\Programs\Melder, richtet den
 rem Autostart ein und startet den Client.

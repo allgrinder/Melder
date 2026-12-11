@@ -54,7 +54,7 @@ func TestAddRecent(t *testing.T) {
 }
 
 func TestValidate(t *testing.T) {
-	for _, c := range []Config{{ServerURL: "ftp://x", Token: "t"}, {ServerURL: "https://", Token: "t"}, {ServerURL: "https://x"}} {
+	for _, c := range []Config{{ServerURL: "ftp://x", Token: "t"}, {ServerURL: "https://", Token: "t"}, {ServerURL: "http:///x", Token: "t"}, {ServerURL: "https://x"}} {
 		if c.Validate() == nil {
 			t.Errorf("%+v sollte ungültig sein", c)
 		}
@@ -82,5 +82,31 @@ func TestConcurrentSaves(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(dir, "*.tmp")); len(left) != 0 {
 		t.Fatalf("Temp-Dateien übrig: %v", left)
+	}
+}
+
+func TestNormalizeServerURL(t *testing.T) {
+	cases := map[string]string{
+		"192.168.1.50":               "http://192.168.1.50:8080",
+		" 192.168.1.50:9000/ ":       "http://192.168.1.50:9000",
+		"melder.firma.local":         "http://melder.firma.local:8080",
+		"tower:8080":                 "http://tower:8080",
+		"fd00::5":                    "http://[fd00::5]:8080",
+		"[fd00::5]:9000":             "http://[fd00::5]:9000",
+		"http://192.168.1.50:8080/":  "http://192.168.1.50:8080",
+		"https://melder.example.org": "https://melder.example.org",
+		"192.168.1.50/melder":        "http://192.168.1.50:8080/melder",
+	}
+	for in, want := range cases {
+		if got := NormalizeServerURL(in); got != want {
+			t.Errorf("NormalizeServerURL(%q) = %q, erwartet %q", in, got, want)
+		}
+	}
+	c := Config{ServerURL: "192.168.1.50", Token: "mld_x"}
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if c.EventsURL() != "http://192.168.1.50:8080/events" {
+		t.Fatal(c.EventsURL())
 	}
 }

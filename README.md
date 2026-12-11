@@ -288,8 +288,15 @@ Aus dem Build-Ergebnis (`dist/`) `melder.exe`, `install.cmd` und
 und als normaler Benutzer ausführen – Adminrechte sind nicht nötig:
 
 ```bat
-install.cmd https://melder.example.org mld_DasTokenAusDerAdminSeite
+install.cmd 192.168.1.50 mld_DasTokenAusDerAdminSeite
 ```
+
+Als Server-Adresse genügt die IP (oder der Name) des Servers: `192.168.1.50`
+wird zu `http://192.168.1.50:8080`, `192.168.1.50:9000` zu
+`http://192.168.1.50:9000`. Mit Reverse-Proxy und TLS die volle Adresse
+angeben, z. B. `https://melder.example.org`. Im LAN ohne TLS wird das Token
+unverschlüsselt übertragen – für den Zugriff über das Internet immer HTTPS
+verwenden.
 
 Das Skript kopiert die EXE nach `%LOCALAPPDATA%\Programs\Melder`, trägt
 Server und Token ein, richtet den Autostart ein und startet den Client. Ein
@@ -314,7 +321,7 @@ Entfernen: `uninstall.cmd` (Konfiguration bleibt erhalten) bzw.
 | Aufruf | Wirkung |
 |--------|---------|
 | `melder.exe` | Client starten (Tray) |
-| `melder.exe --server URL --token TOKEN` | Konfiguration eintragen |
+| `melder.exe --server ADRESSE --token TOKEN` | Konfiguration eintragen (Adresse z. B. `192.168.1.50` oder `https://melder.example.org`) |
 | `melder.exe --install` | Autostart einrichten (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, Wert `Melder`) |
 | `melder.exe --uninstall` | Autostart entfernen |
 | `melder.exe --version` | Version anzeigen |
@@ -334,7 +341,8 @@ Die Optionen lassen sich kombinieren und geben ihr Ergebnis im aufrufenden
 }
 ```
 
-`server_url` und `token` sind Pflicht, `proxy` ist optional (sonst werden
+`server_url` und `token` sind Pflicht (`server_url` darf eine bloße IP wie
+`192.168.1.50` sein, dann gelten `http://` und Port `8080`), `proxy` ist optional (sonst werden
 `HTTPS_PROXY`/`HTTP_PROXY` beachtet). `last_event_id` und `recent` pflegt der
 Client selbst. Fehlt die Datei beim ersten Start, legt der Client eine
 Vorlage an und öffnet sie im Editor; nach dem Speichern im Tray-Menü

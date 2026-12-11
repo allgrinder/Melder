@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -42,12 +43,41 @@ type Config struct {
 	Recent      []Message `json:"recent,omitempty"`
 }
 
+// DefaultPort ist der Port des Servers, wenn in server_url keiner steht.
+const DefaultPort = "8080"
+
+// NormalizeServerURL macht aus Kurzformen eine vollständige Adresse:
+//
+//	192.168.1.50          -> http://192.168.1.50:8080
+//	192.168.1.50:9000     -> http://192.168.1.50:9000
+//	melder.firma.local    -> http://melder.firma.local:8080
+//	https://melder.de     -> https://melder.de (unverändert)
+//
+// Ohne Schema wird http:// und – falls kein Port angegeben ist – der
+// Standardport 8080 ergänzt. Mit Schema bleibt die Adresse, wie sie ist.
+func NormalizeServerURL(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" || strings.Contains(s, "://") {
+		return strings.TrimRight(s, "/") // "https://" bleibt ungültig (kein Host)
+	}
+	s = strings.TrimRight(s, "/")
+	host := s
+	path := ""
+	if i := strings.Index(s, "/"); i >= 0 {
+		host, path = s[:i], s[i:]
+	}
+	if _, _, err := net.SplitHostPort(host); err != nil {
+		host = net.JoinHostPort(strings.Trim(host, "[]"), DefaultPort)
+	}
+	return "http://" + host + path
+}
+
 // Validate prüft die Einstellungen.
 func (c Config) Validate() error {
 	if strings.TrimSpace(c.ServerURL) == "" || strings.TrimSpace(c.Token) == "" {
 		return errors.New("server_url und token müssen in der config.json eingetragen sein")
 	}
-	u, err := url.Parse(c.ServerURL)
+	u, err := url.Parse(NormalizeServerURL(c.ServerURL))
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 		return fmt.Errorf("server_url %q ist keine gültige http(s)-Adresse", c.ServerURL)
 	}
@@ -61,7 +91,7 @@ func (c Config) Validate() error {
 
 // EventsURL liefert die URL des Stream-Endpunkts.
 func (c Config) EventsURL() string {
-	return strings.TrimRight(strings.TrimSpace(c.ServerURL), "/") + "/events"
+	return NormalizeServerURL(c.ServerURL) + "/events"
 }
 
 // Dir liefert %APPDATA%\Meldungen (bzw. das Pendant auf anderen Systemen).
@@ -86,7 +116,7 @@ func (s *Store) Load() (Config, error) {
 	defer s.mu.Unlock()
 	c, err := s.read()
 	if errors.Is(err, os.ErrNotExist) {
-		if werr := s.write(Config{ServerURL: "https://", Token: ""}); werr != nil {
+		if werr := s.write(Config{ServerURL: "", Token: ""}); werr != nil {
 			return Config{}, werr
 		}
 	}
