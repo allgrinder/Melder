@@ -7,7 +7,7 @@ benachrichtigt.
 
 ```
 server/   Go-Server (Docker): SSE-Endpunkt, SQLite, Admin-Webseite
-client/   Go-Client für Windows 10/11 (Tray, Toasts, Autostart) – folgt
+client/   Go-Client für Windows 10/11 (Tray, Benachrichtigungen, Autostart)
 ```
 
 ## Server
@@ -180,6 +180,124 @@ lückenloser, duplikatfreier Übergabe zum Live-Betrieb), Heartbeat, alle
 Grenzen (401/429/503) sowie einen End-to-End-Durchlauf durch die
 Admin-Webseite.
 
-## Client
+## Client (Windows 10/11)
 
-Folgt.
+Ein kleines Hintergrundprogramm (`melder.exe`, ca. 6–7 MB, keine
+Installation von Laufzeitumgebungen nötig) ohne Konsolenfenster:
+
+- **Tray-Icon** mit Status per Farbe: grün = verbunden, orange = verbinde …,
+  grau = getrennt, rot = Token ungültig/gesperrt bzw. nicht eingerichtet.
+- **Menü** (Rechts- oder Linksklick): Status, *Letzte Meldungen* (die 10
+  neuesten, Klick zeigt den vollständigen Text), *Autostart* an/aus,
+  *Neu verbinden* (lädt auch die Konfiguration neu), *Konfiguration öffnen*,
+  *Logdatei öffnen*, *Beenden*.
+- **Benachrichtigungen** über die Windows-Infobereich-API; Windows 10/11 zeigt
+  sie als normale Benachrichtigung an (inkl. Info-Center). Priorität *hoch*
+  mit Warnsymbol, *niedrig* ohne Ton. Klick auf die Benachrichtigung zeigt den
+  ganzen Text. Werden nach einer Pause mehr als 3 Meldungen nachgeliefert,
+  erscheint eine Sammelmeldung statt einer Flut.
+- **Verbindung**: hält eine SSE-Verbindung offen (kein Polling). Bei Abbruch
+  neuer Versuch nach 1 s, 2 s, 4 s … bis 5 min, jeweils mit Zufallsanteil;
+  `Retry-After` des Servers wird beachtet, bei gesperrtem Token wird nur alle
+  10 min erneut versucht. **Watchdog**: 90 s ohne Daten (auch ohne Heartbeat)
+  = Verbindung tot, neu verbinden.
+- **Standby/Ruhezustand**: Nach dem Aufwachen wird sofort neu verbunden
+  (Windows-Meldung `WM_POWERBROADCAST` und zusätzlich Erkennung von
+  Zeitsprüngen, die auch bei „Modern Standby“ greift).
+- **Last-Event-ID** wird in der `config.json` gespeichert; verpasste Meldungen
+  holt der Client beim Verbinden nach.
+- **Nur eine Instanz** pro Benutzer (Named Mutex).
+- **Logdatei** `%APPDATA%\Meldungen\melder.log`, max. 1 MB (plus `melder.log.1`).
+
+### Installation
+
+Aus dem Build-Ergebnis (`dist/`) `melder.exe`, `install.cmd` und
+`uninstall.cmd` auf den Rechner kopieren (z. B. Netzlaufwerk oder USB-Stick)
+und als normaler Benutzer ausführen – Adminrechte sind nicht nötig:
+
+```bat
+install.cmd https://melder.example.org mld_DasTokenAusDerAdminSeite
+```
+
+Das Skript kopiert die EXE nach `%LOCALAPPDATA%\Programs\Melder`, trägt
+Server und Token ein, richtet den Autostart ein und startet den Client. Ein
+erneuter Aufruf (auch ohne Parameter) aktualisiert die EXE.
+
+Entfernen: `uninstall.cmd` (Konfiguration bleibt erhalten) bzw.
+`uninstall.cmd /all`.
+
+> **SmartScreen:** Die EXE ist nicht signiert. Beim ersten Start aus einem
+> Download zeigt Windows ggf. „Der Computer wurde durch Windows geschützt“ →
+> *Weitere Informationen* → *Trotzdem ausführen*. Für den Einsatz in einer
+> Firma empfiehlt sich eine Code-Signatur.
+>
+> **Tray-Symbol** liegt anfangs evtl. im Überlaufbereich (Pfeil `^`) und kann
+> per Drag & Drop in die Taskleiste gezogen werden. Erscheinen keine
+> Benachrichtigungen, unter *Einstellungen → System → Benachrichtigungen*
+> prüfen, ob sie für „Melder“ bzw. „melder.exe“ und generell erlaubt sind
+> (auch „Nicht stören“/Fokus-Assistent).
+
+### Kommandozeile
+
+| Aufruf | Wirkung |
+|--------|---------|
+| `melder.exe` | Client starten (Tray) |
+| `melder.exe --server URL --token TOKEN` | Konfiguration eintragen |
+| `melder.exe --install` | Autostart einrichten (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, Wert `Melder`) |
+| `melder.exe --uninstall` | Autostart entfernen |
+| `melder.exe --version` | Version anzeigen |
+
+Die Optionen lassen sich kombinieren und geben ihr Ergebnis im aufrufenden
+`cmd`-Fenster aus. Autostart lässt sich außerdem im Tray-Menü umschalten.
+
+### Konfiguration `%APPDATA%\Meldungen\config.json`
+
+```json
+{
+  "server_url": "https://melder.example.org",
+  "token": "mld_…",
+  "proxy": "http://proxy.firma.local:8080",
+  "last_event_id": 41,
+  "recent": [ … ]
+}
+```
+
+`server_url` und `token` sind Pflicht, `proxy` ist optional (sonst werden
+`HTTPS_PROXY`/`HTTP_PROXY` beachtet). `last_event_id` und `recent` pflegt der
+Client selbst. Fehlt die Datei beim ersten Start, legt der Client eine
+Vorlage an und öffnet sie im Editor; nach dem Speichern im Tray-Menü
+*Neu verbinden* wählen.
+
+### Bauen
+
+Unter Linux/macOS (Cross-Compile, nur Go nötig):
+
+```bash
+cd client
+./build.sh
+```
+
+Ergebnis in `client/dist/`: `melder.exe` (x64), `melder-arm64.exe`,
+`install.cmd`, `uninstall.cmd`, `SHA256SUMS`. Die Version kommt aus
+`git describe` oder aus `VERSION=1.0.0 ./build.sh`. Ist
+[go-winres](https://github.com/tc-hib/go-winres) installiert, bettet das
+Skript zusätzlich Programmsymbol und Versionsinfo in die EXE ein (optional).
+
+Unter Windows mit installiertem Go: `build.cmd` (erzeugt `dist\melder.exe`).
+
+Kernoptionen des Builds: `CGO_ENABLED=0 GOOS=windows go build -ldflags "-H=windowsgui"`.
+
+### Tests
+
+```bash
+cd client
+go test -race ./...
+```
+
+Getestet werden u. a. das SSE-Parsing, Live-Empfang, gesammelte
+Nachlieferung, Last-Event-ID (auch: abgebrochene Nachlieferung erhöht die ID
+nicht), Watchdog, Heartbeat, wachsende Wartezeiten, `Retry-After`, Verhalten
+bei gesperrtem Token, sofortiges Neuverbinden, Erkennung des Ruhezustands,
+Konfiguration und Logrotation. Unter Linux/macOS startet `go run ./cmd/melder`
+denselben Client ohne Tray mit Ausgabe auf der Konsole – praktisch für Tests
+gegen einen Server.
