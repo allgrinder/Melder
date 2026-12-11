@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -54,6 +55,15 @@ func main() {
 		level = slog.LevelInfo
 	}
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
+
+	ids, err := dropPrivileges(filepath.Dir(cfg.DBPath))
+	if err != nil {
+		log.Error("Rechte abgeben fehlgeschlagen", "err", err)
+		os.Exit(1)
+	}
+	if ids != "" {
+		log.Info("läuft als Benutzer", "uid:gid", ids)
+	}
 
 	srv, err := server.New(cfg, log)
 	if err != nil {

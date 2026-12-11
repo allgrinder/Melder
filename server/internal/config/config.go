@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 // Config enthält alle Einstellungen des Servers.
@@ -111,8 +113,19 @@ func FromEnv(getenv func(string) string) (Config, error) {
 	str("MELDER_TRUSTED_PROXY_HEADER", &c.ProxyHeader)
 	str("MELDER_LOG_LEVEL", &c.LogLevel)
 
+	// Alternative für einfache Einrichtung (z. B. Unraid): Klartext-Passwort,
+	// das beim Start gehasht wird. Ein gesetzter Hash hat Vorrang.
+	if pw := getenv("MELDER_ADMIN_PASSWORD"); c.AdminPasswordHash == "" && pw != "" {
+		if len(pw) < 8 {
+			errs = append(errs, errors.New("MELDER_ADMIN_PASSWORD muss mindestens 8 Zeichen haben"))
+		} else if h, err := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.DefaultCost); err != nil {
+			errs = append(errs, fmt.Errorf("MELDER_ADMIN_PASSWORD: %w", err))
+		} else {
+			c.AdminPasswordHash = string(h)
+		}
+	}
 	if c.AdminPasswordHash == "" {
-		errs = append(errs, errors.New("MELDER_ADMIN_PASSWORD_HASH (oder _FILE) ist nicht gesetzt; Hash erzeugen mit: melder-server hash-password"))
+		errs = append(errs, errors.New("Admin-Passwort fehlt: MELDER_ADMIN_PASSWORD oder MELDER_ADMIN_PASSWORD_HASH (bzw. _FILE) setzen; Hash erzeugen mit: melder-server hash-password"))
 	} else if !strings.HasPrefix(c.AdminPasswordHash, "$2") {
 		errs = append(errs, errors.New("MELDER_ADMIN_PASSWORD_HASH ist kein bcrypt-Hash (beginnt nicht mit $2); in .env-Dateien in einfache Anführungszeichen setzen"))
 	}

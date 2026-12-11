@@ -57,6 +57,25 @@ Events und senden sie beim Neuverbinden als `Last-Event-ID`.
 | 429  | zu viele Neuverbindungen für dieses Token bzw. zu viele Fehlanmeldungen von dieser IP (`Retry-After` beachten) |
 | 503  | maximale Verbindungszahl erreicht (`Retry-After: 30`) |
 
+### Docker-Image
+
+Das Image wird bei jedem Push von GitHub Actions gebaut und veröffentlicht
+(amd64 und arm64):
+
+```
+ghcr.io/allgrinder/melder-server:latest
+```
+
+Schnellstart ohne Compose:
+
+```bash
+docker run -d --name melder --restart unless-stopped -p 8080:8080 -v melder-data:/data -e MELDER_ADMIN_PASSWORD='MeinSicheresPasswort' -e TZ=Europe/Berlin ghcr.io/allgrinder/melder-server:latest
+```
+
+Der Container startet als root, übergibt `/data` an `PUID:PGID`
+(Standard `65532:65532`) und gibt die root-Rechte **vor** allem anderen
+dauerhaft ab; `PUID=0` wird abgelehnt.
+
 ### Inbetriebnahme mit Docker Compose
 
 ```bash
@@ -64,24 +83,22 @@ cd server
 cp .env.example .env
 ```
 
-Passwort-Hash für den Admin erzeugen (das Passwort wird über stdin gelesen):
+In `.env` entweder ein Passwort setzen (`MELDER_ADMIN_PASSWORD=…`, wird beim
+Start gehasht) oder – besser – einen bcrypt-Hash:
 
 ```bash
-docker compose build
+docker run --rm -i ghcr.io/allgrinder/melder-server:latest hash-password <<< 'MeinSicheresPasswort'
 ```
 
-```bash
-docker compose run --rm -T melder hash-password <<< 'MeinSicheresPasswort'
-```
-
-Den ausgegebenen Hash in `.env` eintragen, **in einfachen Anführungszeichen**,
-sonst interpretiert Compose die `$`-Zeichen:
+Den Hash **in einfachen Anführungszeichen** eintragen, sonst interpretiert
+Compose die `$`-Zeichen:
 
 ```
 MELDER_ADMIN_PASSWORD_HASH='$2a$12$…'
 ```
 
-Starten:
+Starten (zieht das fertige Image; `docker compose build` baut stattdessen
+lokal):
 
 ```bash
 docker compose up -d
@@ -91,18 +108,65 @@ Die Admin-Webseite ist danach unter `http://127.0.0.1:8080/` erreichbar.
 Dort unter **Clients** ein Token pro Rechner anlegen. Das Token wird nur
 einmal angezeigt; in der Datenbank liegt nur sein SHA-256-Hash.
 
-Die Datenbank liegt im Volume `melder-data` (`/data/melder.db`). Sicherung
-im laufenden Betrieb, z. B.:
+Die Datenbank liegt im Volume `melder_melder-data` (`/data/melder.db`).
+Sicherung im laufenden Betrieb, z. B.:
 
 ```bash
 docker run --rm -v melder_melder-data:/data -v "$PWD":/backup alpine sh -c 'apk add -q sqlite && sqlite3 /data/melder.db ".backup /backup/melder-backup.db"'
 ```
 
+### Unraid
+
+Das Template liegt in [`unraid/melder.xml`](unraid/melder.xml).
+
+**Variante A – Template-Repository (empfohlen, bekommt Updates des Templates):**
+*Docker* → unten *Template repositories* → diese Zeile ergänzen und
+*Save* klicken:
+
+```
+https://github.com/allgrinder/Melder
+```
+
+Danach *Add Container* → Template **Melder** auswählen.
+
+**Variante B – Datei kopieren:** im Unraid-Terminal
+
+```bash
+curl -fsSL -o /boot/config/plugins/dockerMan/templates-user/my-Melder.xml https://raw.githubusercontent.com/allgrinder/Melder/HEAD/unraid/melder.xml
+```
+
+und dann *Docker* → *Add Container* → Template **Melder**.
+
+Im Formular mindestens **Admin-Passwort** setzen (oder unter *Show more
+settings* einen Hash). Daten landen in `/mnt/user/appdata/melder` und gehören
+`99:100` (nobody:users). Die WebUI öffnet direkt `/admin/`. Für Zugriff von
+außen einen Reverse-Proxy mit TLS davorschalten (z. B. Nginx Proxy Manager
+oder SWAG) und dort für `/events` die Einstellungen aus „Betrieb hinter
+Nginx“ übernehmen; in Nginx Proxy Manager unter *Advanced*:
+
+```nginx
+location /events {
+    proxy_pass http://IP-DES-UNRAID:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+}
+```
+
+und im Template *Header mit echter Client-IP* = `X-Real-IP`.
+
+Hinweis: Das Image hat keine Shell; die *Console* im Unraid-Menü funktioniert
+deshalb nicht (nicht nötig).
+
 ### Konfiguration (Umgebungsvariablen)
 
 | Variable | Standard | Bedeutung |
 |----------|----------|-----------|
-| `MELDER_ADMIN_PASSWORD_HASH` | – (Pflicht) | bcrypt-Hash des Admin-Passworts; alternativ `MELDER_ADMIN_PASSWORD_HASH_FILE` (z. B. Docker-Secret) |
+| `MELDER_ADMIN_PASSWORD_HASH` | – | bcrypt-Hash des Admin-Passworts; alternativ `MELDER_ADMIN_PASSWORD_HASH_FILE` (z. B. Docker-Secret). Hat Vorrang. |
+| `MELDER_ADMIN_PASSWORD` | – | Klartext-Passwort (mind. 8 Zeichen), wird beim Start gehasht. Eines von beiden ist Pflicht. |
+| `PUID` / `PGID` | `65532` | Benutzer/Gruppe, unter dem der Server läuft und dem `/data` gehört (Unraid: `99`/`100`) |
 | `MELDER_ADMIN_USER` | `admin` | Admin-Benutzername |
 | `MELDER_ADDR` | `:8080` | Listen-Adresse |
 | `MELDER_DB_PATH` | `/data/melder.db` | SQLite-Datei |
@@ -160,6 +224,14 @@ Dazu in `.env`: `MELDER_TRUSTED_PROXY_HEADER=X-Real-IP`. Das Admin-Cookie
 wird automatisch als `Secure` gesetzt, wenn `X-Forwarded-Proto: https`
 ankommt. Der Server sollte von außen **nur** über Nginx erreichbar sein (die
 Compose-Datei veröffentlicht den Port deshalb nur auf `127.0.0.1`).
+
+### Automatische Builds (GitHub Actions)
+
+- `.github/workflows/server-image.yml`: Tests, dann Image nach
+  `ghcr.io/allgrinder/melder-server` (`latest` vom Standard-Branch,
+  `1.2.3`/`1.2` bei Tags `v1.2.3`, außerdem `sha-…`).
+- `.github/workflows/client.yml`: Tests, dann `melder.exe` als Artefakt am
+  Workflow-Lauf; bei Tags `v*` zusätzlich als GitHub-Release.
 
 ### Entwicklung und Tests
 

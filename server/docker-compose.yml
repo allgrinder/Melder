@@ -4,12 +4,16 @@ services:
   melder:
     build:
       context: .
-    image: melder-server:latest
+    # Fertiges Image aus der GitHub Container Registry; zum lokalen Bauen
+    # stattdessen "docker compose build" (nutzt den build-Abschnitt).
+    image: ghcr.io/allgrinder/melder-server:latest
     container_name: melder
     restart: unless-stopped
     env_file: .env
     environment:
       TZ: ${TZ:-Europe/Berlin}
+      PUID: ${PUID:-65532}
+      PGID: ${PGID:-65532}
     ports:
       # Nur lokal veröffentlichen; von außen über den Reverse-Proxy (TLS).
       - "127.0.0.1:8080:8080"
@@ -20,6 +24,10 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    cap_add:            # nur für den Start: /data übergeben, dann Rechte abgeben
+      - CHOWN
+      - SETUID
+      - SETGID
     logging:
       driver: json-file
       options:

@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>Melder</Name>
+  <Repository>ghcr.io/allgrinder/melder-server:latest</Repository>
+  <Registry>https://github.com/allgrinder/Melder/pkgs/container/melder-server</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/allgrinder/Melder/issues</Support>
+  <Project>https://github.com/allgrinder/Melder</Project>
+  <Overview>Melder: Meldungen über eine Admin-Webseite veröffentlichen und sofort per Push (Server-Sent Events, kein Polling) an Windows-Rechner senden, die sie als Benachrichtigung anzeigen.&#xD;
+&#xD;
+Nach dem Start die Admin-Webseite öffnen (WebUI), anmelden, unter „Clients“ pro Rechner ein Token anlegen und den Windows-Client damit einrichten.&#xD;
+&#xD;
+Für den Zugriff von außen einen Reverse-Proxy mit TLS davorschalten (z. B. Nginx Proxy Manager / SWAG); für /events dort Pufferung ausschalten und das Lese-Timeout auf 1 h setzen (siehe Projektseite).</Overview>
+  <Category>Tools: Network:Other</Category>
+  <WebUI>http://[IP]:[PORT:8080]/admin/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/allgrinder/Melder/HEAD/unraid/melder.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/allgrinder/Melder/HEAD/assets/melder-icon.png</Icon>
+  <ExtraParams>--security-opt no-new-privileges:true</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DateInstalled/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires/>
+  <Config Name="WebUI / Stream-Port" Target="8080" Default="8080" Mode="tcp" Description="Port für Admin-Webseite (/admin/) und Client-Verbindungen (/events)." Type="Port" Display="always" Required="true" Mask="false">8080</Config>
+  <Config Name="Daten" Target="/data" Default="/mnt/user/appdata/melder" Mode="rw" Description="SQLite-Datenbank mit allen Meldungen und Client-Tokens. In die Sicherung aufnehmen." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/melder</Config>
+  <Config Name="Admin-Benutzer" Target="MELDER_ADMIN_USER" Default="admin" Mode="" Description="Benutzername für die Admin-Webseite." Type="Variable" Display="always" Required="true" Mask="false">admin</Config>
+  <Config Name="Admin-Passwort" Target="MELDER_ADMIN_PASSWORD" Default="" Mode="" Description="Passwort für die Admin-Webseite (mind. 8 Zeichen). Alternativ leer lassen und unten einen bcrypt-Hash eintragen." Type="Variable" Display="always" Required="false" Mask="true"/>
+  <Config Name="Admin-Passwort-Hash (optional)" Target="MELDER_ADMIN_PASSWORD_HASH" Default="" Mode="" Description="bcrypt-Hash statt Klartext-Passwort; hat Vorrang. Erzeugen im Unraid-Terminal: docker run --rm -i ghcr.io/allgrinder/melder-server hash-password" Type="Variable" Display="advanced" Required="false" Mask="true"/>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="Benutzer-ID für die Dateien in appdata (Unraid-Standard: 99 = nobody)." Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Gruppen-ID für die Dateien in appdata (Unraid-Standard: 100 = users)." Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
+  <Config Name="Header mit echter Client-IP" Target="MELDER_TRUSTED_PROXY_HEADER" Default="" Mode="" Description="Hinter einem Reverse-Proxy z. B. X-Real-IP oder X-Forwarded-For eintragen, damit Begrenzungen pro IP greifen. Ohne Proxy leer lassen." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Max. Verbindungen" Target="MELDER_MAX_CONNECTIONS" Default="1000" Mode="" Description="Maximale Zahl gleichzeitig verbundener Clients." Type="Variable" Display="advanced" Required="false" Mask="false">1000</Config>
+  <Config Name="Max. Meldungsgröße (Bytes)" Target="MELDER_MAX_MESSAGE_BYTES" Default="4096" Mode="" Description="Maximale Größe von Titel und Text zusammen." Type="Variable" Display="advanced" Required="false" Mask="false">4096</Config>
+  <Config Name="Max. nachgelieferte Meldungen" Target="MELDER_REPLAY_MAX" Default="200" Mode="" Description="So viele verpasste Meldungen erhält ein Client höchstens beim Neuverbinden." Type="Variable" Display="advanced" Required="false" Mask="false">200</Config>
+  <Config Name="Log-Level" Target="MELDER_LOG_LEVEL" Default="info" Mode="" Description="debug, info, warn oder error." Type="Variable" Display="advanced" Required="false" Mask="false">info</Config>
+</Container>
