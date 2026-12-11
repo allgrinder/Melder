@@ -1,0 +1,55 @@
+{{define "content"}}
+<section class="card">
+  <h1>Verbundene Clients <span class="muted">({{len .Data.Connected}})</span></h1>
+  <p><a href="/admin/clients">Aktualisieren</a></p>
+  {{if .Data.Connected}}
+  <table>
+    <thead><tr><th>Verbindung</th><th>Client</th><th>Adresse</th><th>Verbunden seit</th><th>Dauer</th><th>Warteschlange</th></tr></thead>
+    <tbody>
+    {{range .Data.Connected}}
+      <tr><td>#{{.ConnID}}</td><td>{{.Name}}</td><td>{{.RemoteAddr}}</td><td class="nowrap">{{time .ConnectedAt}}</td><td>{{since .ConnectedAt}}</td><td>{{.Queued}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <p class="muted">Kein Client verbunden.</p>
+  {{end}}
+</section>
+
+<section class="card">
+  <h2>Neues Client-Token</h2>
+  <form method="post" action="/admin/clients" class="row">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input name="name" maxlength="100" required placeholder="Name, z. B. PC-Empfang" value="{{.Data.Name}}" aria-label="Name">
+    <button type="submit">Token anlegen</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Registrierte Clients</h2>
+  {{if .Data.Clients}}
+  <table>
+    <thead><tr><th>ID</th><th>Name</th><th>Angelegt</th><th>Zuletzt gesehen</th><th>Verbindungen</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {{range .Data.Clients}}
+      <tr>
+        <td>{{.ID}}</td><td>{{.Name}}</td>
+        <td class="nowrap">{{time .CreatedAt}}</td>
+        <td class="nowrap">{{timep .LastSeenAt}}</td>
+        <td>{{.Connections}}</td>
+        <td>{{if .Revoked}}<span class="prio prio-high">gesperrt</span>{{else}}aktiv{{end}}</td>
+        <td>{{if not .Revoked}}
+          <form method="post" action="/admin/clients/{{.ID}}/revoke" class="inline">
+            <input type="hidden" name="csrf" value="{{$.CSRF}}">
+            <button type="submit" class="danger">Sperren</button>
+          </form>{{end}}
+        </td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <p class="muted">Noch keine Clients angelegt.</p>
+  {{end}}
+</section>
+{{end}}

@@ -1,0 +1,29 @@
+{{define "layout"}}<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} – Melder</title>
+<link rel="stylesheet" href="/admin/static/style.css">
+</head>
+<body>
+<header>
+  <span class="brand">Melder</span>
+  {{if .LoggedIn}}
+  <nav>
+    <a href="/admin/messages">Meldungen</a>
+    <a href="/admin/clients">Clients</a>
+    <form method="post" action="/admin/logout" class="inline">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button type="submit" class="link">Abmelden</button>
+    </form>
+  </nav>
+  {{end}}
+</header>
+<main>
+  {{if .Flash}}<p class="flash" role="status">{{.Flash}}</p>{{end}}
+  {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+  {{template "content" .}}
+</main>
+</body>
+</html>{{end}}

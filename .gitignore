@@ -1,0 +1,11 @@
+# Build-Ergebnisse
+/dist/
+*.exe
+*.syso
+/server/melder-server
+
+# Lokale Konfiguration / Daten
+.env
+*.db
+*.db-shm
+*.db-wal

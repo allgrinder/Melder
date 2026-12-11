@@ -1,0 +1,41 @@
+{{define "content"}}
+<section class="card">
+  <h1>Neue Meldung</h1>
+  <form method="post" action="/admin/messages">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label for="title">Titel</label>
+    <input id="title" name="title" maxlength="200" required value="{{.Data.Form.Title}}">
+    <label for="body">Text</label>
+    <textarea id="body" name="body" rows="5">{{.Data.Form.Body}}</textarea>
+    <label for="priority">Priorität</label>
+    <select id="priority" name="priority">
+      <option value="low" {{if eq .Data.Form.Priority "low"}}selected{{end}}>niedrig</option>
+      <option value="normal" {{if eq .Data.Form.Priority "normal"}}selected{{end}}>normal</option>
+      <option value="high" {{if eq .Data.Form.Priority "high"}}selected{{end}}>hoch</option>
+    </select>
+    <p class="hint">Titel und Text zusammen höchstens {{.Data.MaxBytes}} Bytes.</p>
+    <button type="submit">Veröffentlichen</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Letzte Meldungen</h2>
+  {{if .Data.Messages}}
+  <table>
+    <thead><tr><th>ID</th><th>Zeit</th><th>Priorität</th><th>Meldung</th></tr></thead>
+    <tbody>
+    {{range .Data.Messages}}
+      <tr>
+        <td>{{.ID}}</td>
+        <td class="nowrap">{{time .CreatedAt}}</td>
+        <td><span class="prio prio-{{.Priority}}">{{prio .Priority}}</span></td>
+        <td><strong>{{.Title}}</strong>{{if .Body}}<div class="body">{{.Body}}</div>{{end}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <p class="muted">Noch keine Meldungen.</p>
+  {{end}}
+</section>
+{{end}}

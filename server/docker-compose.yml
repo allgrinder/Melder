@@ -1,0 +1,30 @@
+name: melder
+
+services:
+  melder:
+    build:
+      context: .
+    image: melder-server:latest
+    container_name: melder
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+    ports:
+      # Nur lokal veröffentlichen; von außen über den Reverse-Proxy (TLS).
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - melder-data:/data
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  melder-data:

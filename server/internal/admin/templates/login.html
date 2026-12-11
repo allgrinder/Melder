@@ -1,0 +1,12 @@
+{{define "content"}}
+<section class="card narrow">
+  <h1>Anmelden</h1>
+  <form method="post" action="/admin/login">
+    <label for="user">Benutzername</label>
+    <input id="user" name="user" autocomplete="username" required autofocus>
+    <label for="password">Passwort</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button type="submit">Anmelden</button>
+  </form>
+</section>
+{{end}}

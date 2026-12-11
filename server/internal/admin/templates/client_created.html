@@ -1,0 +1,8 @@
+{{define "content"}}
+<section class="card">
+  <h1>Token für „{{.Data.Client.Name}}“ angelegt</h1>
+  <p>Das Token wird <strong>nur jetzt</strong> angezeigt. Bitte in die <code>config.json</code> des Clients übernehmen:</p>
+  <pre class="token">{{.Data.Token}}</pre>
+  <p><a href="/admin/clients">Zurück zur Übersicht</a></p>
+</section>
+{{end}}
